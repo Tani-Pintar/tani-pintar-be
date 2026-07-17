@@ -1,1 +1,1 @@
-# tani-pintar-be
+# tani-pintar-bot
