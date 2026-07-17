@@ -1,10 +1,45 @@
 const { default: makeWASocket, useMultiFileAuthState } = require('baileys')
 const qrcode = require('qrcode-terminal') ;
+const express = require('express');
+
+const app = express();
+app.use(express.json());
+
+const PORT = 3111;
+const BACKEND_URL = 'http://10.7.99.xxx';
+
+let sock
+
+app.post('/api/send-message', async (req, res) => {
+    const { id, to, text } = req.body;
+
+    if (!sock) {
+        return res.status(500).json({ status: false, message: 'Whatsapp bot not connected.' });
+    }
+
+    if (!to || !text) {
+        return res.status(400).json({ status: false, message: 'Invalid parameter.' });
+    }
+
+    try {
+        const formattedJid = to.endsWith('@s.whatsapp.net') ? to : `${to.replace(/[^0-9]/g, '')}@s.whatsapp.net`;
+
+        const response = await sock.sendMessage(formattedJid, { text: text });
+
+        res.status(200).json({ status: true, message: 'Message sent successfully!', data: response });
+    } catch (error) {
+        res.status(500).json({ status: false, message: 'Failed to send message', error: error.message });
+    }
+});
+
+app.listen(PORT, () => {
+    console.log(`[API] REST API Baileys running on http://localhost:${PORT}`);
+});
 
 async function connectToWhatsApp () {
     const { state, saveCreds } = await useMultiFileAuthState('auth_info')
 
-    const sock = makeWASocket({
+    sock = makeWASocket({
         auth: state,
         printQRInTerminal: true
     })
@@ -34,7 +69,7 @@ async function connectToWhatsApp () {
 
                 const jid = msg.key.remoteJidAlt;
                 if (jid && jid.endsWith('@s.whatsapp.net')) {
-                    const pushName = msg.pushName || 'Tanpa Nama';
+                    const pushName = msg.pushName || 'No Nama';
                     const phoneNumber = jid.split('@')[0];
                     const messageType = Object.keys(msg.message || {})[0];
                     let textContent = '';
@@ -44,11 +79,11 @@ async function connectToWhatsApp () {
                     } else if (messageType === 'extendedTextMessage') {
                         textContent = msg.message.extendedTextMessage.text;
                     } else if (messageType === 'imageMessage') {
-                        textContent = msg.message.imageMessage.caption || '[Mengirim Gambar Tanpa Keterangan]';
+                        textContent = msg.message.imageMessage.caption || '[Sending an Image Without a Caption]';
                     } else if (messageType === 'videoMessage') {
-                        textContent = msg.message.videoMessage.caption || '[Mengirim Video Tanpa Keterangan]';
+                        textContent = msg.message.videoMessage.caption || '[Sending a video without a caption]';
                     } else {
-                        textContent = `[Tipe Pesan: ${messageType}]`;
+                        textContent = `[Message type: ${messageType}]`;
                     }
                     data = {
                         "name": pushName,
@@ -57,11 +92,22 @@ async function connectToWhatsApp () {
                         "messageType": messageType,
                         "date": new Date(msg.messageTimestamp * 1000).toLocaleString()
                     }
-                    print(data)
+                    console.log(data)
+                    fetch(BACKEND_URL, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(data)
+                    })
+                        .then(res => {
+                        if (!res.ok) console.error(`[Backend Node] Respons status: ${res.status}`);
+                    })
+                        .catch(err => {
+                            console.error('[Backend Node] Failed backend:', err.message);
+                        });
                 }
             }
         } catch (error) {
-            console.error('Gagal memproses pesan masuk:', error);
+            console.error('Failed to processing message:', error);
         }
     })
 }
