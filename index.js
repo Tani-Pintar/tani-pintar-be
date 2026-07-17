@@ -5,8 +5,8 @@ const express = require('express');
 const app = express();
 app.use(express.json());
 
-const PORT = 3111;
-const BACKEND_URL = 'http://10.7.99.xxx';
+const PORT = process.env.PORT || 3111;
+const BACKEND_URL = process.env.BACKEND_URL || 'http://10.7.99.xxx';
 
 let sock
 

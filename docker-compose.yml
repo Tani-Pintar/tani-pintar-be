@@ -1,0 +1,12 @@
+services:
+  bot:
+    build: .
+    container_name: tani-pintar-bot
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3111}:${PORT:-3111}"
+    environment:
+      - PORT=${PORT:-3111}
+      - BACKEND_URL=${BACKEND_URL:-http://10.7.99.xxx}
+    volumes:
+      - ./auth_info:/app/auth_info
